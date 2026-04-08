@@ -129,23 +129,3 @@ Backend:
 
 Frontend:
 - `cd frontend && npm run lint && npm run build`
-
-## Live Deployment Workflow
-
-Default deployment flow (required for submission):
-
-1. Deploy backend (Render/Railway/other Node host)
-2. Set backend env vars:
-	- `DATABASE_URL`
-	- `JWT_SECRET`
-	- `NODE_ENV=production`
-3. Confirm backend health and API route availability.
-4. Deploy frontend (Vercel/Netlify/other static host).
-5. Set frontend env var:
-	- `VITE_API_BASE_URL=<deployed-backend-url>/api`
-6. Verify login/register + role dashboards + ticket flows using live URLs.
-
-## Live Links
-
-- Frontend: `PENDING_FRONTEND_DEPLOYMENT_LINK`
-- Backend: `PENDING_BACKEND_DEPLOYMENT_LINK`
