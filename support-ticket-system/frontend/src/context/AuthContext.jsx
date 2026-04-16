@@ -4,10 +4,24 @@ import api from '../api/axios';
 
 const AuthContext = createContext();
 
+const getStoredUser = () => {
+  const userStr = localStorage.getItem('user');
+  if (!userStr) return null;
+
+  try {
+    return JSON.parse(userStr);
+  } catch (error) {
+    localStorage.removeItem('user');
+    return null;
+  }
+};
+
+const storedUser = getStoredUser();
+
 const initialState = {
-  user: localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null,
-  isAuthenticated: !!localStorage.getItem('user'),
-  role: localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')).role : null,
+  user: storedUser,
+  isAuthenticated: !!storedUser,
+  role: storedUser?.role || null,
   loading: false,
   error: null,
 };
@@ -19,6 +33,7 @@ const authReducer = (state, action) => {
       return { ...state, loading: true, error: null };
     case 'LOGIN_SUCCESS':
     case 'REGISTER_SUCCESS':
+    case 'SYNC_USER':
       localStorage.setItem('user', JSON.stringify(action.payload));
       return {
         ...state,
@@ -50,6 +65,38 @@ const authReducer = (state, action) => {
 
 export const AuthProvider = ({ children }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
+
+  React.useEffect(() => {
+    const syncUserProfile = async () => {
+      if (!state.user?.token) return;
+
+      try {
+        const { data } = await api.get('/auth/me');
+        const syncedUser = {
+          ...state.user,
+          _id: data._id,
+          name: data.name,
+          email: data.email,
+          role: data.role,
+        };
+
+        if (
+          state.user._id !== syncedUser._id ||
+          state.user.name !== syncedUser.name ||
+          state.user.email !== syncedUser.email ||
+          state.user.role !== syncedUser.role
+        ) {
+          dispatch({ type: 'SYNC_USER', payload: syncedUser });
+        }
+      } catch (error) {
+        if (error.response?.status === 401) {
+          dispatch({ type: 'LOGOUT' });
+        }
+      }
+    };
+
+    syncUserProfile();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = async (email, password) => {
     try {
