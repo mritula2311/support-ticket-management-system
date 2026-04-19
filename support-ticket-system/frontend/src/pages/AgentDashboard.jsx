@@ -3,26 +3,51 @@ import api from '../api/axios';
 
 const AgentDashboard = () => {
   const [tickets, setTickets] = useState([]);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 10,
+    totalItems: 0,
+    totalPages: 1,
+  });
   const [agents, setAgents] = useState([]);
   const [viewAll, setViewAll] = useState(false);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [sortOrder, setSortOrder] = useState('desc');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const fetchTickets = useCallback(async () => {
+  const fetchTickets = useCallback(async (pageToLoad = 1) => {
     setLoading(true);
     setError('');
     try {
       const endpoint = viewAll ? '/tickets/all' : '/tickets';
-      const { data } = await api.get(endpoint);
-      setTickets(data);
+      const params = {
+        page: pageToLoad,
+        limit: pagination.limit,
+        sortBy: 'createdAt',
+        sortOrder,
+      };
+
+      if (search.trim()) {
+        params.search = search.trim();
+      }
+
+      if (status) {
+        params.status = status;
+      }
+
+      const { data } = await api.get(endpoint, { params });
+      setTickets(data.items || []);
+      setPagination(data.pagination || { page: 1, limit: 10, totalItems: 0, totalPages: 1 });
     } catch (err) {
       console.error(err);
       setError('Failed to fetch tickets.');
     } finally {
       setLoading(false);
     }
-  }, [viewAll]);
+  }, [viewAll, pagination.limit, search, status, sortOrder]);
 
   const fetchAgents = async () => {
     try {
@@ -34,7 +59,7 @@ const AgentDashboard = () => {
   };
 
   useEffect(() => {
-    fetchTickets();
+    fetchTickets(1);
     fetchAgents();
   }, [fetchTickets]);
 
@@ -42,7 +67,7 @@ const AgentDashboard = () => {
     try {
       await api.patch(`/tickets/${ticketId}/status`, { status: newStatus });
       setSuccess('Status updated successfully!');
-      fetchTickets();
+      fetchTickets(pagination.page);
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to update status.');
@@ -55,7 +80,7 @@ const AgentDashboard = () => {
     try {
       await api.patch(`/tickets/${ticketId}/reassign`, { toAgentId: targetAgentId });
       setSuccess('Ticket reassigned successfully!');
-      fetchTickets();
+      fetchTickets(pagination.page);
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to reassign ticket.');
@@ -97,6 +122,27 @@ const AgentDashboard = () => {
       {success && <div className="alert alert--success">{success}</div>}
 
       <div className="panel panel--wide">
+        <div className="toolbar">
+          <input
+            className="field-input"
+            placeholder="Search title/description"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select className="field-input" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All Statuses</option>
+            <option value="OPEN">OPEN</option>
+            <option value="IN_PROGRESS">IN_PROGRESS</option>
+            <option value="RESOLVED">RESOLVED</option>
+            <option value="CLOSED">CLOSED</option>
+          </select>
+          <select className="field-input" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)}>
+            <option value="desc">Newest First</option>
+            <option value="asc">Oldest First</option>
+          </select>
+          <span className="panel__meta">Total: {pagination.totalItems}</span>
+        </div>
+
         {loading ? (
           <div className="empty-state">Loading tickets...</div>
         ) : tickets.length === 0 ? (
@@ -163,6 +209,24 @@ const AgentDashboard = () => {
             ))}
           </ul>
         )}
+
+        <div className="pagination-row">
+          <button
+            className="btn btn--ghost btn--small"
+            disabled={pagination.page <= 1 || loading}
+            onClick={() => fetchTickets(pagination.page - 1)}
+          >
+            Previous
+          </button>
+          <span className="pagination-text">Page {pagination.page} of {pagination.totalPages}</span>
+          <button
+            className="btn btn--ghost btn--small"
+            disabled={pagination.page >= pagination.totalPages || loading}
+            onClick={() => fetchTickets(pagination.page + 1)}
+          >
+            Next
+          </button>
+        </div>
       </div>
     </section>
   );

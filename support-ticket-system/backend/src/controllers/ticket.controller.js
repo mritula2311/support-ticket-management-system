@@ -1,6 +1,13 @@
 import Ticket from '../models/Ticket.js';
 import Reassignment from '../models/Reassignment.js';
 import User from '../models/User.js';
+import {
+  ALLOWED_STATUSES,
+  applyTicketFilters,
+  formatPaginatedResponse,
+  parseTicketQuery,
+} from '../utils/ticket-query.utils.js';
+import { validateTicketInput } from '../utils/ticket-validation.utils.js';
 
 // @desc    Create new ticket
 // @route   POST /api/tickets
@@ -9,13 +16,14 @@ export const createTicket = async (req, res) => {
   try {
     const { title, description } = req.body;
 
-    if (!title || !description) {
-      return res.status(400).json({ message: 'Please provide title and description' });
+    const validationError = validateTicketInput({ title, description });
+    if (validationError) {
+      return res.status(400).json({ message: validationError });
     }
 
     const ticket = new Ticket({
-      title,
-      description,
+      title: title.trim(),
+      description: description.trim(),
       status: 'OPEN',
       customerId: req.user._id,
     });
@@ -32,8 +40,19 @@ export const createTicket = async (req, res) => {
 // @access  Private/Customer
 export const getMyTickets = async (req, res) => {
   try {
-    const tickets = await Ticket.find({ customerId: req.user._id }).populate('assignedAgentId', 'name email');
-    res.json(tickets);
+    const parsedQuery = parseTicketQuery(req.query);
+    const filters = applyTicketFilters({ customerId: req.user._id }, parsedQuery);
+
+    const [items, totalItems] = await Promise.all([
+      Ticket.find(filters)
+        .sort(parsedQuery.sort)
+        .skip(parsedQuery.skip)
+        .limit(parsedQuery.limit)
+        .populate('assignedAgentId', 'name email'),
+      Ticket.countDocuments(filters),
+    ]);
+
+    res.json(formatPaginatedResponse(items, totalItems, parsedQuery));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -44,8 +63,19 @@ export const getMyTickets = async (req, res) => {
 // @access  Private/Agent
 export const getAssignedTickets = async (req, res) => {
   try {
-    const tickets = await Ticket.find({ assignedAgentId: req.user._id }).populate('customerId', 'name email');
-    res.json(tickets);
+    const parsedQuery = parseTicketQuery(req.query);
+    const filters = applyTicketFilters({ assignedAgentId: req.user._id }, parsedQuery);
+
+    const [items, totalItems] = await Promise.all([
+      Ticket.find(filters)
+        .sort(parsedQuery.sort)
+        .skip(parsedQuery.skip)
+        .limit(parsedQuery.limit)
+        .populate('customerId', 'name email'),
+      Ticket.countDocuments(filters),
+    ]);
+
+    res.json(formatPaginatedResponse(items, totalItems, parsedQuery));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -56,8 +86,20 @@ export const getAssignedTickets = async (req, res) => {
 // @access  Private/Agent
 export const getAllTickets = async (req, res) => {
   try {
-    const tickets = await Ticket.find({}).populate('customerId', 'name email').populate('assignedAgentId', 'name email');
-    res.json(tickets);
+    const parsedQuery = parseTicketQuery(req.query);
+    const filters = applyTicketFilters({}, parsedQuery);
+
+    const [items, totalItems] = await Promise.all([
+      Ticket.find(filters)
+        .sort(parsedQuery.sort)
+        .skip(parsedQuery.skip)
+        .limit(parsedQuery.limit)
+        .populate('customerId', 'name email')
+        .populate('assignedAgentId', 'name email'),
+      Ticket.countDocuments(filters),
+    ]);
+
+    res.json(formatPaginatedResponse(items, totalItems, parsedQuery));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -69,9 +111,8 @@ export const getAllTickets = async (req, res) => {
 export const updateTicketStatus = async (req, res) => {
   try {
     const { status } = req.body;
-    const validStatuses = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 
-    if (!validStatuses.includes(status)) {
+    if (!ALLOWED_STATUSES.includes(status)) {
       return res.status(400).json({ message: 'Invalid status value' });
     }
 

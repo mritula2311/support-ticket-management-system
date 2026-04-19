@@ -19,10 +19,16 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['CUSTOMER', 'AGENT'],
     default: 'CUSTOMER'
+  },
+  skillTags: {
+    type: [String],
+    default: []
   }
 }, {
   timestamps: true
 });
+
+userSchema.index({ role: 1, skillTags: 1 });
 
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password')) {

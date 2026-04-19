@@ -27,10 +27,27 @@ const ticketSchema = new mongoose.Schema({
   isReassigned: {
     type: Boolean,
     default: false
+  },
+  requiredSkills: {
+    type: [String],
+    default: []
+  },
+  commentsCount: {
+    type: Number,
+    default: 0
+  },
+  attachmentsCount: {
+    type: Number,
+    default: 0
   }
 }, {
   timestamps: true
 });
+
+ticketSchema.index({ customerId: 1, createdAt: -1 });
+ticketSchema.index({ assignedAgentId: 1, createdAt: -1 });
+ticketSchema.index({ status: 1, createdAt: -1 });
+ticketSchema.index({ title: 'text', description: 'text' });
 
 const Ticket = mongoose.model('Ticket', ticketSchema);
 export default Ticket;

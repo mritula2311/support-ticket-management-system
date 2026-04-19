@@ -18,7 +18,7 @@ export const protect = async (req, res, next) => {
       }
       next();
     } catch (error) {
-      console.error(error);
+      req.log?.warn({ err: error, requestId: req.id }, 'JWT verification failed');
       return res.status(401).json({ message: 'Not authorized, token failed' });
     }
   }

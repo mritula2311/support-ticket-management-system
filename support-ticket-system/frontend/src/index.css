@@ -258,6 +258,20 @@ a {
   margin-bottom: 10px;
 }
 
+.panel__meta {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr auto;
+  gap: 10px;
+  margin-bottom: 14px;
+  align-items: center;
+}
+
 .toggle-group {
   background: #e5eff5;
   border-radius: 11px;
@@ -396,6 +410,20 @@ a {
   padding: 20px;
 }
 
+.pagination-row {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.pagination-text {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 @media (max-width: 900px) {
   .dashboard__header--split {
     flex-direction: column;
@@ -412,5 +440,14 @@ a {
 
   .top-nav__welcome {
     display: none;
+  }
+
+  .toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .pagination-row {
+    justify-content: center;
+    flex-wrap: wrap;
   }
 }

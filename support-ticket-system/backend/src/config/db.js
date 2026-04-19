@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import dns from 'node:dns';
+import { logger } from '../utils/logger.js';
 
 // Some local resolvers (VPN/proxy/warp) fail SRV lookups used by mongodb+srv.
 dns.setDefaultResultOrder('ipv4first');
@@ -24,13 +25,13 @@ const connectDB = async () => {
         throw firstError;
       }
 
-      console.warn('SRV DNS lookup failed. Retrying MongoDB connection once...');
+      logger.warn({ err: firstError }, 'SRV DNS lookup failed. Retrying MongoDB connection once');
       conn = await mongoose.connect(mongoUri);
     }
 
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
+    logger.info({ host: conn.connection.host }, 'MongoDB connected');
   } catch (error) {
-    console.error(`Error: ${error.message}`);
+    logger.error({ err: error }, 'MongoDB connection failed');
     process.exit(1);
   }
 };

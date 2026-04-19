@@ -14,7 +14,7 @@ The system uses database persistence for tickets and reassignment history and en
 - Frontend: React (Vite), React Router, Axios
 - Backend: Node.js, Express, JWT auth middleware
 - Database: MongoDB with Mongoose
-- Testing: Removed from repository per current submission preference
+- Testing: Native Node.js test runner for backend utility coverage
 
 ## User Roles And Permissions
 
@@ -39,11 +39,32 @@ Auth:
 
 Tickets:
 - POST `/api/tickets` - create ticket (JWT + CUSTOMER)
-- GET `/api/tickets/my` - get own tickets (JWT + CUSTOMER)
-- GET `/api/tickets` - get assigned tickets (JWT + AGENT)
-- GET `/api/tickets/all` - get all tickets (JWT + AGENT)
+- GET `/api/tickets/my` - get own tickets (JWT + CUSTOMER, filterable + paginated)
+- GET `/api/tickets` - get assigned tickets (JWT + AGENT, filterable + paginated)
+- GET `/api/tickets/all` - get all tickets (JWT + AGENT, filterable + paginated)
 - PATCH `/api/tickets/:id/status` - update status (JWT + AGENT, assigned ticket only)
 - PATCH `/api/tickets/:id/reassign` - reassign ticket once (JWT + AGENT, assigned ticket only)
+
+Query parameters supported by list endpoints:
+- `page` (default `1`)
+- `limit` (default `10`, max `50`)
+- `status` (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`)
+- `search` (matches title/description, case-insensitive)
+- `sortBy` (`createdAt`, `updatedAt`, `status`, `title`)
+- `sortOrder` (`asc` or `desc`)
+
+List response shape:
+```json
+{
+	"items": [],
+	"pagination": {
+		"page": 1,
+		"limit": 10,
+		"totalItems": 0,
+		"totalPages": 1
+	}
+}
+```
 
 ## Database Schema
 
@@ -75,6 +96,21 @@ A ticket can be reassigned only once.
 Implementation behavior:
 - First reassignment sets `ticket.isReassigned = true` and records a `Reassignment` document.
 - Any further reassignment attempt returns HTTP 400 and is rejected.
+
+## Backend Security And Observability Enhancements
+
+- Global API rate limiting to reduce abuse risk.
+- Stricter auth rate limiting for login/register endpoints.
+- Request body size limits for JSON and urlencoded payloads.
+- Structured server-side logs via Pino.
+- Request correlation IDs via `x-request-id` header in request/response for traceability.
+
+Environment variables (optional, backend):
+- `RATE_LIMIT_WINDOW_MS` (default: `900000`)
+- `RATE_LIMIT_MAX` (default: `200`)
+- `AUTH_RATE_LIMIT_MAX` (default: `20`, failed attempts only)
+- `REQUEST_BODY_LIMIT` (default: `100kb`)
+- `LOG_LEVEL` (default: `debug` in dev, `info` in production)
 
 ## Local Setup
 
@@ -126,6 +162,9 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 Backend:
 - `cd backend && npm run dev`
+- `cd backend && npm test`
+
+Integration tests use an isolated in-memory MongoDB instance via `mongodb-memory-server`.
 
 Frontend:
 - `cd frontend && npm run lint && npm run build`

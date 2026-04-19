@@ -10,7 +10,7 @@ const getStoredUser = () => {
 
   try {
     return JSON.parse(userStr);
-  } catch (error) {
+  } catch {
     localStorage.removeItem('user');
     return null;
   }

@@ -1,5 +1,6 @@
 import User from '../models/User.js';
 import { generateToken } from '../utils/jwt.utils.js';
+import { normalizeSkillTags } from '../utils/auto-assignment.utils.js';
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
@@ -27,6 +28,7 @@ export const registerUser = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        skillTags: user.skillTags || [],
         token: generateToken(user._id, user.role)
       });
     } else {
@@ -52,6 +54,7 @@ export const loginUser = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        skillTags: user.skillTags || [],
         token: generateToken(user._id, user.role)
       });
     } else {
@@ -74,7 +77,8 @@ export const getUserProfile = async (req, res) => {
         _id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        skillTags: user.skillTags || [],
       });
     } else {
       res.status(404).json({ message: 'User not found' });
@@ -91,6 +95,33 @@ export const getAllAgents = async (req, res) => {
   try {
     const agents = await User.find({ role: 'AGENT' }).select('-password');
     res.json(agents);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Update own agent skill tags
+// @route   PATCH /api/auth/skills
+// @access  Private/Agent
+export const updateAgentSkills = async (req, res) => {
+  try {
+    const skills = normalizeSkillTags(req.body?.skillTags || []);
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    user.skillTags = skills;
+    await user.save();
+
+    res.json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      skillTags: user.skillTags,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
